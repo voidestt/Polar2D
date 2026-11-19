@@ -4,24 +4,31 @@ using System.Collections.Generic;
 
 public class GridManager : MonoBehaviour
 {
+    [Header("Ссылки")]
     public Transform player;
     public GridCell[,] cells;
 
+    [Header("UI (TextMeshPro)")]
     public TMP_Text energyText;
     public TMP_Text sampleText; 
     public TMP_Text stationText; 
     public TMP_Text logText; 
 
+    [Header("Настройки UI")]
     public Color normalEnergyColor = Color.yellow; 
 
+    [Header("Стартовая позиция игрока (col, row)")]
     public Vector2Int playerStart = new Vector2Int(0, 0);
 
+    [Header("Размер поля")]
     public int width  = 8;
     public int height = 8;
 
+    [Header("Энергия")]
     public int maxEnergy = 10;
     public int currentEnergy;
 
+    [Header("Цели (Квест)")]
     public int totalSamples = 3;   
     public int totalStations = 2;  
     public GameObject winObject;   
@@ -66,6 +73,11 @@ public class GridManager : MonoBehaviour
         playerPos = playerStart;
         UpdatePlayerPosition(playerPos);
         UpdateUI();
+        
+        // Если игрок стартует на льду, сразу ломаем его (опционально)
+        GridCell startCell = cells[playerPos.x, playerPos.y];
+        if (startCell != null && startCell.cellType == CellType.ThinIce)
+            startCell.StepOnIce();
     }
 
     public void OnCellClicked(GridCell clicked)
@@ -163,12 +175,27 @@ public class GridManager : MonoBehaviour
 
         currentEnergy -= clicked.energyCost;
         
+        // === ЛОГИКА ТОНКОГО ЛЬДА (СХОД) ===
+        GridCell oldCell = cells[playerPos.x, playerPos.y];
+        if (oldCell != null && oldCell.cellType == CellType.ThinIce && !oldCell.isIceBroken)
+        {
+            oldCell.BreakIce();
+        }
+        // ==================================
+
         Vector2Int oldPos = playerPos; 
         playerPos = clicked.Pos;
         
         UpdatePlayerPosition(oldPos); 
         UpdateUI();
         
+        // === ЛОГИКА ТОНКОГО ЛЬДА (ВХОД) ===
+        if (clicked.cellType == CellType.ThinIce && !clicked.isIceBroken)
+        {
+            clicked.StepOnIce();
+        }
+        // ================================
+
         HandleCellEffect(clicked);
     }
 
@@ -283,8 +310,7 @@ public class GridManager : MonoBehaviour
         return dx + dy == 1;
     }
 
-   
-        private void UpdatePlayerPosition(Vector2Int fromPos)
+    private void UpdatePlayerPosition(Vector2Int fromPos)
     {
         if (player == null) return;
         if (playerPos.x < 0 || playerPos.x >= width || playerPos.y < 0 || playerPos.y >= height) return;
@@ -292,17 +318,13 @@ public class GridManager : MonoBehaviour
         GridCell target = cells[playerPos.x, playerPos.y];
         if (target != null) 
         {
-           
             player.position = target.transform.position;
 
-            
             Vector2Int direction = playerPos - fromPos;
             
             if (direction != Vector2Int.zero)
             {
                 float angle = 0f;
-                
-               
                 if (direction.x > 0) angle = -90f;       
                 else if (direction.x < 0) angle = 90f;   
                 else if (direction.y > 0) angle = 0f;    
